@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VitalTrack — Weight Loss & Diet Tracker</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js for Weight Progress Graph -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#f0fdf9',
+              100: '#ccfbef',
+              200: '#99f6df',
+              300: '#5eead4',
+              400: '#2dd4bf',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f4f7f6;
+      color: #0f172a;
+    }
+    .tab-btn.active {
+      background-color: #0d9488;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(13, 148, 136, 0.25);
+    }
+    .progress-ring__circle {
+      transition: stroke-dashoffset 0.5s ease-in-out;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+    /* Hide scrollbar for horizontal nav on mobile */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-emerald-600 flex items-center justify-center text-white shadow-sm">
+          <i data-lucide="leaf" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-slate-900 leading-none">VitalTrack</h1>
+          <p class="text-[11px] font-medium text-slate-500">Weight Loss & Diet Companion</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <span id="header-date" class="hidden sm:inline-block text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full"></span>
+        <button onclick="loadDemoData()" class="text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>Load Demo Data</span>
+        </button>
+        <button onclick="resetAllData()" title="Reset All Data" class="text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 p-2 rounded-lg transition">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Tabbed Navigation -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-3 pt-1 overflow-x-auto no-scrollbar">
+      <nav class="flex items-center gap-2 min-w-max">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="tab-btn active px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition flex items-center gap-2">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+        </button>
+        <button onclick="switchTab('food-log')" data-tab="food-log" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition flex items-center gap-2">
+          <i data-lucide="utensils" class="w-4 h-4"></i> Food Log
+        </button>
+        <button onclick="switchTab('progress')" data-tab="progress" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition flex items-center gap-2">
+          <i data-lucide="trending-down" class="w-4 h-4"></i> Progress
+        </button>
+        <button onclick="switchTab('meals')" data-tab="meals" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition flex items-center gap-2">
+          <i data-lucide="chef-hat" class="w-4 h-4"></i> Meal Ideas
+        </button>
+        <button onclick="switchTab('profile')" data-tab="profile" class="tab-btn px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition flex items-center gap-2">
+          <i data-lucide="user-cog" class="w-4 h-4"></i> Profile & Goals
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ==================== TAB 1: DASHBOARD ==================== -->
+    <section id="tab-dashboard" class="tab-content space-y-6">
+      <!-- Top Summary Cards -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Calorie Ring Card -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 lg:col-span-2 flex flex-col sm:flex-row items-center gap-6">
+          <div class="relative flex items-center justify-center shrink-0">
+            <svg class="w-44 h-44" viewBox="0 0 160 160">
+              <circle cx="80" cy="80" r="68" fill="none" stroke="#e2e8f0" stroke-width="14" />
+              <circle id="cal-ring" class="progress-ring__circle" cx="80" cy="80" r="68" fill="none" stroke="#0d9488" stroke-width="14" stroke-linecap="round" stroke-dasharray="427.256" stroke-dashoffset="427.256" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span id="dash-cal-remaining" class="text-3xl font-extrabold text-slate-900">1,800</span>
+              <span id="dash-cal-status" class="text-xs font-semibold text-brand-600 uppercase tracking-wider mt-0.5">Remaining</span>
+            </div>
+          </div>
+
+          <div class="flex-1 w-full space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">Daily Energy Budget</h2>
+                <p class="text-xs text-slate-500">Target based on ~0.5 kg/week sustainable loss</p>
+              </div>
+              <button onclick="switchTab('food-log')" class="text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded-lg transition">
+                + Log Food
+              </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl">
+              <div>
+                <p class="text-[11px] font-medium text-slate-500 uppercase">Target</p>
+                <p id="dash-cal-target" class="text-base font-bold text-slate-900">1,800</p>
+              </div>
+              <div>
+                <p class="text-[11px] font-medium text-slate-500 uppercase">Consumed</p>
+                <p id="dash-cal-consumed" class="text-base font-bold text-brand-600">0</p>
+              </div>
+              <div>
+                <p class="text-[11px] font-medium text-slate-500 uppercase">Deficit/TDEE</p>
+                <p id="dash-tdee" class="text-base font-bold text-slate-700">2,300</p>
+              </div>
+            </div>
+
+            <!-- Macro Progress Bars -->
+            <div class="space-y-3">
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1">
+                  <span class="text-emerald-700">Protein</span>
+                  <span class="text-slate-600"><span id="dash-p-val">0</span> / <span id="dash-p-goal">135</span>g</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div id="dash-p-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1">
+                  <span class="text-sky-700">Carbs</span>
+                  <span class="text-slate-600"><span id="dash-c-val">0</span> / <span id="dash-c-goal">180</span>g</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div id="dash-c-bar" class="h-full bg-sky-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1">
+                  <span class="text-amber-700">Fat</span>
+                  <span class="text-slate-600"><span id="dash-f-val">0</span> / <span id="dash-f-goal">60</span>g</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div id="dash-f-bar" class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Water Intake Card -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="droplets" class="w-5 h-5 text-sky-500"></i> Water Intake
+              </h2>
+              <span class="text-xs font-semibold text-sky-600 bg-sky-50 px-2.5 py-1 rounded-full">250ml / glass</span>
+            </div>
+            <p class="text-xs text-slate-500">Stay hydrated to support metabolism</p>
+
+            <div class="mt-5 flex items-baseline justify-between">
+              <div>
+                <span id="water-liters" class="text-3xl font-extrabold text-slate-900">0.00</span>
+                <span class="text-sm font-medium text-slate-500">/ <span id="water-goal-liters">2.5</span> L</span>
+              </div>
+              <span id="water-glasses-count" class="text-sm font-semibold text-sky-600">0 / 10 glasses</span>
+            </div>
+
+            <div class="w-full h-3 bg-sky-100 rounded-full overflow-hidden mt-3">
+              <div id="water-bar" class="h-full bg-gradient-to-r from-sky-400 to-blue-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+
+            <!-- Visual Glasses Grid -->
+            <div id="water-glasses-grid" class="grid grid-cols-5 gap-2 mt-5"></div>
+          </div>
+
+          <div class="flex items-center gap-3 mt-5">
+            <button onclick="updateWater(-1)" class="flex-1 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm transition flex items-center justify-center gap-1">
+              <i data-lucide="minus" class="w-4 h-4"></i> Remove
+            </button>
+            <button onclick="updateWater(1)" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-1">
+              <i data-lucide="plus" class="w-4 h-4"></i> Add 250ml
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Stats Row -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+          <p class="text-xs font-medium text-slate-500">Current Weight</p>
+          <p class="text-2xl font-bold text-slate-900 mt-1"><span id="dash-curr-weight">75.0</span> <span class="text-sm font-medium text-slate-400">kg</span></p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+          <p class="text-xs font-medium text-slate-500">Goal Weight</p>
+          <p class="text-2xl font-bold text-brand-600 mt-1"><span id="dash-goal-weight">68.0</span> <span class="text-sm font-medium text-slate-400">kg</span></p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+          <p class="text-xs font-medium text-slate-500">To Lose</p>
+          <p class="text-2xl font-bold text-slate-900 mt-1"><span id="dash-weight-diff">7.0</span> <span class="text-sm font-medium text-slate-400">kg</span></p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+          <p class="text-xs font-medium text-slate-500">BMR (Resting)</p>
+          <p class="text-2xl font-bold text-slate-900 mt-1"><span id="dash-bmr">1,650</span> <span class="text-sm font-medium text-slate-400">kcal</span></p>
+        </div>
+      </div>
+
+      <!-- Today's Meals Summary -->
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-bold text-slate-900">Today's Logged Meals</h3>
+          <button onclick="switchTab('food-log')" class="text-xs font-semibold text-brand-600 hover:text-brand-700">Manage Food Log &rarr;</button>
+        </div>
+        <div id="dash-meals-preview" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: FOOD LOG ==================== -->
+    <section id="tab-food-log" class="tab-content hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Add Food Form -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 lg:col-span-1 h-fit">
+          <h2 class="text-lg font-bold text-slate-900 mb-1">Log Food Item</h2>
+          <p class="text-xs text-slate-500 mb-4">Enter nutrition manually or pick a healthy quick-add preset.</p>
+
+          <!-- Quick Add Preset Dropdown -->
+          <div class="mb-4">
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Quick-Add Healthy Food</label>
+            <select id="quick-add-select" onchange="applyQuickAdd()" class="w-full text-sm bg-brand-50 border border-brand-200 text-slate-800 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="">-- Choose a common food --</option>
+            </select>
+          </div>
+
+          <form id="food-form" onsubmit="handleAddFood(event)" class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Meal Category</label>
+              <select id="food-category" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="Breakfast">Breakfast</option>
+                <option value="Lunch">Lunch</option>
+                <option value="Dinner">Dinner</option>
+                <option value="Snacks">Snacks</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Food Name</label>
+              <input id="food-name" type="text" required placeholder="e.g., Grilled Chicken Salad" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Calories (kcal)</label>
+              <input id="food-calories" type="number" min="0" required placeholder="e.g., 350" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-semibold text-emerald-700 mb-1">Protein (g)</label>
+                <input id="food-protein" type="number" min="0" step="0.1" value="0" class="w-full text-sm border border-slate-200 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-sky-700 mb-1">Carbs (g)</label>
+                <input id="food-carbs" type="number" min="0" step="0.1" value="0" class="w-full text-sm border border-slate-200 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-amber-700 mb-1">Fat (g)</label>
+                <input id="food-fat" type="number" min="0" step="0.1" value="0" class="w-full text-sm border border-slate-200 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              </div>
+            </div>
+            <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-semibold py-2.5 rounded-xl text-sm shadow-sm transition flex items-center justify-center gap-2">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i> Add to Food Log
+            </button>
+          </form>
+        </div>
+
+        <!-- Logged Meals List -->
+        <div class="lg:col-span-2 space-y-4">
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex flex-wrap items-center justify-between gap-4">
+            <div class="text-sm font-semibold text-slate-700">
+              Total Logged: <span id="log-total-cal" class="text-brand-600 font-bold">0 kcal</span>
+            </div>
+            <div class="flex items-center gap-4 text-xs font-semibold">
+              <span class="text-emerald-700">P: <span id="log-total-p">0</span>g</span>
+              <span class="text-sky-700">C: <span id="log-total-c">0</span>g</span>
+              <span class="text-amber-700">F: <span id="log-total-f">0</span>g</span>
+            </div>
+          </div>
+
+          <div id="food-log-categories" class="space-y-4"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: PROGRESS ==================== -->
+    <section id="tab-progress" class="tab-content hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Log Weight Form -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 h-fit">
+          <h2 class="text-lg font-bold text-slate-900 mb-1">Log Weight Entry</h2>
+          <p class="text-xs text-slate-500 mb-4">Weigh in consistently (e.g., mornings before breakfast).</p>
+          <form onsubmit="handleAddWeight(event)" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Date</label>
+              <input id="weight-date" type="date" required class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Weight (kg)</label>
+              <input id="weight-value" type="number" step="0.1" min="20" max="300" required placeholder="e.g., 74.5" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-semibold py-2.5 rounded-xl text-sm shadow-sm transition flex items-center justify-center gap-2">
+              <i data-lucide="scale" class="w-4 h-4"></i> Save Weigh-In
+            </button>
+          </form>
+        </div>
+
+        <!-- Chart Card -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 lg:col-span-2">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Weight Trend vs. Goal</h2>
+              <p class="text-xs text-slate-500">Visualizing your journey toward <span id="chart-goal-label" class="font-semibold text-brand-600">68.0 kg</span></p>
+            </div>
+          </div>
+          <div class="h-72 w-full">
+            <canvas id="weightChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Weigh-ins Table -->
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+        <h3 class="text-base font-bold text-slate-900 mb-4">Weigh-In History</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase">
+                <th class="py-3 px-2">Date</th>
+                <th class="py-3 px-2">Weight</th>
+                <th class="py-3 px-2">Change</th>
+                <th class="py-3 px-2 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="weight-history-body" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: MEAL IDEAS & TIPS ==================== -->
+    <section id="tab-meals" class="tab-content hidden space-y-6">
+      <!-- Dietary Tips Banner -->
+      <div class="bg-gradient-to-r from-brand-700 to-emerald-600 rounded-2xl p-6 text-white shadow-sm">
+        <h2 class="text-lg font-bold flex items-center gap-2 mb-2">
+          <i data-lucide="lightbulb" class="w-5 h-5 text-amber-300"></i> Sustainable Weight Loss Tips
+        </h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-brand-50 mt-3">
+          <div class="bg-white/10 rounded-xl p-3 backdrop-blur-sm">
+            <strong class="text-white block mb-1">Prioritize Protein</strong>
+            Aim for protein at every meal to preserve lean muscle and stay full longer.
+          </div>
+          <div class="bg-white/10 rounded-xl p-3 backdrop-blur-sm">
+            <strong class="text-white block mb-1">Volume Eating</strong>
+            Fill half your plate with high-fiber leafy greens and non-starchy vegetables.
+          </div>
+          <div class="bg-white/10 rounded-xl p-3 backdrop-blur-sm">
+            <strong class="text-white block mb-1">Hydrate Before Meals</strong>
+            Drinking a glass of water before eating helps naturally regulate appetite.
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Pills -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="filterMeals('All')" class="meal-filter-btn bg-brand-600 text-white px-4 py-1.5 rounded-full text-xs font-semibold transition">All Meals</button>
+        <button onclick="filterMeals('High Protein')" class="meal-filter-btn bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 px-4 py-1.5 rounded-full text-xs font-semibold transition">High Protein</button>
+        <button onclick="filterMeals('Low Carb')" class="meal-filter-btn bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 px-4 py-1.5 rounded-full text-xs font-semibold transition">Low Carb</button>
+        <button onclick="filterMeals('Vegetarian')" class="meal-filter-btn bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 px-4 py-1.5 rounded-full text-xs font-semibold transition">Vegetarian</button>
+        <button onclick="filterMeals('Balanced')" class="meal-filter-btn bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 px-4 py-1.5 rounded-full text-xs font-semibold transition">Balanced</button>
+      </div>
+
+      <!-- Meal Ideas Grid -->
+      <div id="meal-ideas-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </section>
+
+    <!-- ==================== TAB 5: PROFILE & GOALS ==================== -->
+    <section id="tab-profile" class="tab-content hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Profile Form -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 lg:col-span-2">
+          <h2 class="text-lg font-bold text-slate-900 mb-1">Personal Profile & Calculator</h2>
+          <p class="text-xs text-slate-500 mb-6">Powered by the Mifflin-St Jeor equation for BMR & TDEE.</p>
+
+          <form id="profile-form" onsubmit="handleSaveProfile(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Gender</label>
+              <select id="prof-gender" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Age (years)</label>
+              <input id="prof-age" type="number" min="15" max="100" required class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Height (cm)</label>
+              <input id="prof-height" type="number" min="100" max="250" required class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Current Weight (kg)</label>
+              <input id="prof-weight" type="number" step="0.1" min="30" max="300" required class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Goal Weight (kg)</label>
+              <input id="prof-goal-weight" type="number" step="0.1" min="30" max="300" required class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Activity Level</label>
+              <select id="prof-activity" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="1.2">Sedentary (little or no exercise)</option>
+                <option value="1.375">Lightly active (1–3 days/week)</option>
+                <option value="1.55">Moderately active (3–5 days/week)</option>
+                <option value="1.725">Very active (6–7 days/week)</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2 pt-2">
+              <button type="submit" class="w-full sm:w-auto px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm shadow-sm transition flex items-center justify-center gap-2">
+                <i data-lucide="calculator" class="w-4 h-4"></i> Recalculate & Save Goals
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Calculated Results Card -->
+        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 space-y-5">
+          <h3 class="text-base font-bold text-slate-900">Your Calculated Targets</h3>
+
+          <div class="space-y-3">
+            <div class="flex justify-between items-center p-3 bg-slate-50 rounded-xl">
+              <span class="text-xs font-medium text-slate-600">BMR (Resting Burn)</span>
+              <span id="calc-bmr" class="text-sm font-bold text-slate-900">1,650 kcal</span>
+            </div>
+            <div class="flex justify-between items-center p-3 bg-slate-50 rounded-xl">
+              <span class="text-xs font-medium text-slate-600">TDEE (Maintenance)</span>
+              <span id="calc-tdee" class="text-sm font-bold text-slate-900">2,269 kcal</span>
+            </div>
+            <div class="flex justify-between items-center p-3 bg-brand-50 border border-brand-200 rounded-xl">
+              <span class="text-xs font-semibold text-brand-800">Weight Loss Target</span>
+              <span id="calc-target" class="text-base font-extrabold text-brand-700">1,769 kcal</span>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100">
+            <h4 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Recommended Macros (30P / 40C / 30F)</h4>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="p-3 bg-emerald-50 rounded-xl">
+                <p class="text-[11px] font-semibold text-emerald-700">Protein</p>
+                <p id="calc-protein" class="text-lg font-bold text-emerald-900">133g</p>
+              </div>
+              <div class="p-3 bg-sky-50 rounded-xl">
+                <p class="text-[11px] font-semibold text-sky-700">Carbs</p>
+                <p id="calc-carbs" class="text-lg font-bold text-sky-900">177g</p>
+              </div>
+              <div class="p-3 bg-amber-50 rounded-xl">
+                <p class="text-[11px] font-semibold text-amber-700">Fat</p>
+                <p id="calc-fat" class="text-lg font-bold text-amber-900">59g</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==================== DATA & PRESETS ====================
+    const STORAGE_KEY = 'vitaltrack_app_state_v1';
+
+    const QUICK_ADD_FOODS = [
+      { name: '2 Boiled Eggs', calories: 155, protein: 13, carbs: 1, fat: 11 },
+      { name: 'Grilled Chicken Breast (150g)', calories: 248, protein: 46, carbs: 0, fat: 5.4 },
+      { name: 'Rolled Oats (50g dry)', calories: 190, protein: 6.5, carbs: 34, fat: 3.5 },
+      { name: 'Cooked Brown Rice (1 cup)', calories: 215, protein: 5, carbs: 45, fat: 1.8 },
+      { name: 'Avocado (half)', calories: 120, protein: 1.5, carbs: 6, fat: 11 },
+      { name: 'Greek Yogurt (170g plain)', calories: 100, protein: 17, carbs: 6, fat: 0.7 },
+      { name: 'Banana (medium)', calories: 105, protein: 1.3, carbs: 27, fat: 0.4 },
+      { name: 'Steamed Broccoli (1 cup)', calories: 55, protein: 3.7, carbs: 11, fat: 0.6 },
+      { name: 'Baked Salmon (150g)', calories: 312, protein: 33, carbs: 0, fat: 19 }
+    ];
+
+    const MEAL_IDEAS = [
+      { title: 'Greek Yogurt Berry Bowl', category: 'High Protein', mealType: 'Breakfast', calories: 310, protein: 24, carbs: 34, fat: 8, desc: 'Plain Greek yogurt topped with mixed berries, chia seeds, and a drizzle of honey.' },
+      { title: 'Lemon Herb Chicken & Broccoli', category: 'High Protein', mealType: 'Lunch', calories: 390, protein: 45, carbs: 18, fat: 14, desc: 'Pan-seared chicken breast with garlic steamed broccoli and olive oil.' },
+      { title: 'Avocado & Egg Rice Cakes', category: 'Balanced', mealType: 'Breakfast', calories: 295, protein: 14, carbs: 26, fat: 15, desc: 'Whole-grain rice cakes layered with smashed avocado and two soft-boiled eggs.' },
+      { title: 'Baked Salmon & Asparagus', category: 'Low Carb', mealType: 'Dinner', calories: 420, protein: 36, carbs: 9, fat: 26, desc: 'Omega-rich salmon fillet roasted with tender asparagus spears and lemon.' },
+      { title: 'Quinoa & Chickpea Buddha Bowl', category: 'Vegetarian', mealType: 'Lunch', calories: 430, protein: 17, carbs: 58, fat: 14, desc: 'Protein-packed chickpeas, fluffy quinoa, cucumber, tomatoes, and tahini dressing.' },
+      { title: 'Zucchini Noodles with Turkey', category: 'Low Carb', mealType: 'Dinner', calories: 340, protein: 34, carbs: 12, fat: 17, desc: 'Light spiralized zucchini tossed in marinara sauce with lean ground turkey.' }
+    ];
+
+    const DEFAULT_STATE = {
+      profile: {
+        gender: 'male',
+        age: 29,
+        height: 175,
+        weight: 78,
+        goalWeight: 70,
+        activity: 1.375
+      },
+      foods: [],
+      waterGlasses: 0,
+      waterGoal: 10, // 10 x 250ml = 2.5L
+      weightHistory: []
+    };
+
+    let state = loadState();
+    let weightChart = null;
+    let currentMealFilter = 'All';
+
+    // ==================== INITIALIZATION ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      const today = new Date();
+      document.getElementById('header-date').textContent = today.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      document.getElementById('weight-date').value = today.toISOString().split('T')[0];
+
+      populateQuickAdd();
+      renderAll();
+      lucide.createIcons();
+    });
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {
+        console.error('Failed to load state:', e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'success' ? 'bg-slate-900 text-white' : 'bg-rose-600 text-white';
+      toast.className = `${colors} px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg transition-all duration-300 transform translate-y-2 opacity-0 flex items-center gap-2`;
+      toast.innerHTML = `<span>${msg}</span>`;
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2600);
+    }
+
+    // ==================== CALCULATIONS ====================
+    function calculateMetrics() {
+      const { gender, age, height, weight, activity } = state.profile;
+      // Mifflin-St Jeor Equation
+      const bmr = gender === 'male'
+        ? (10 * weight) + (6.25 * height) - (5 * age) + 5
+        : (10 * weight) + (6.25 * height) - (5 * age) - 161;
+
+      const tdee = bmr * activity;
+      // ~500 kcal deficit for ~0.5 kg/week sustainable loss, minimum floor for safety
+      const minSafe = gender === 'male' ? 1500 : 1200;
+      const targetCalories = Math.max(minSafe, Math.round(tdee - 500));
+
+      // Macro split: 30% Protein, 40% Carbs, 30% Fat
+      const proteinGoal = Math.round((targetCalories * 0.30) / 4);
+      const carbsGoal = Math.round((targetCalories * 0.40) / 4);
+      const fatGoal = Math.round((targetCalories * 0.30) / 9);
+
+      return {
+        bmr: Math.round(bmr),
+        tdee: Math.round(tdee),
+        targetCalories,
+        proteinGoal,
+        carbsGoal,
+        fatGoal
+      };
+    }
+
+    // ==================== RENDER FUNCTIONS ====================
+    function renderAll() {
+      const metrics = calculateMetrics();
+      renderDashboard(metrics);
+      renderFoodLog();
+      renderWeightProgress();
+      renderMealIdeas();
+      renderProfileForm(metrics);
+      lucide.createIcons();
+    }
+
+    function renderDashboard(metrics) {
+      const totals = state.foods.reduce((acc, f) => {
+        acc.calories += Number(f.calories) || 0;
+        acc.protein += Number(f.protein) || 0;
+        acc.carbs += Number(f.carbs) || 0;
+        acc.fat += Number(f.fat) || 0;
+        return acc;
+      }, { calories: 0, protein: 0, carbs: 0, fat: 0 });
+
+      const remaining = metrics.targetCalories - totals.calories;
+      const remEl = document.getElementById('dash-cal-remaining');
+      const statusEl = document.getElementById('dash-cal-status');
+      remEl.textContent = Math.abs(Math.round(remaining)).toLocaleString();
+      if (remaining >= 0) {
+        statusEl.textContent = 'Remaining';
+        statusEl.className = 'text-xs font-semibold text-brand-600 uppercase tracking-wider mt-0.5';
+      } else {
+        statusEl.textContent = 'Over Target';
+        statusEl.className = 'text-xs font-semibold text-rose-600 uppercase tracking-wider mt-0.5';
+      }
+
+      document.getElementById('dash-cal-target').textContent = metrics.targetCalories.toLocaleString();
+      document.getElementById('dash-cal-consumed').textContent = Math.round(totals.calories).toLocaleString();
+      document.getElementById('dash-tdee').textContent = metrics.tdee.toLocaleString();
+
+      // Update SVG Ring
+      const circumference = 2 * Math.PI * 68;
+      const pct = Math.min(1, totals.calories / metrics.targetCalories);
+      const ring = document.getElementById('cal-ring');
+      ring.style.strokeDashoffset = circumference * (1 - pct);
+      ring.style.stroke = remaining < 0 ? '#e11d48' : '#0d9488';
+
+      // Macros
+      document.getElementById('dash-p-val').textContent = Math.round(totals.protein);
+      document.getElementById('dash-p-goal').textContent = metrics.proteinGoal;
+      document.getElementById('dash-p-bar').style.width = `${Math.min(100, (totals.protein / metrics.proteinGoal) * 100)}%`;
+
+      document.getElementById('dash-c-val').textContent = Math.round(totals.carbs);
+      document.getElementById('dash-c-goal').textContent = metrics.carbsGoal;
+      document.getElementById('dash-c-bar').style.width = `${Math.min(100, (totals.carbs / metrics.carbsGoal) * 100)}%`;
+
+      document.getElementById('dash-f-val').textContent = Math.round(totals.fat);
+      document.getElementById('dash-f-goal').textContent = metrics.fatGoal;
+      document.getElementById('dash-f-bar').style.width = `${Math.min(100, (totals.fat / metrics.fatGoal) * 100)}%`;
+
+      // Water
+      const liters = (state.waterGlasses * 0.25).toFixed(2);
+      document.getElementById('water-liters').textContent = liters;
+      document.getElementById('water-goal-liters').textContent = (state.waterGoal * 0.25).toFixed(1);
+      document.getElementById('water-glasses-count').textContent = `${state.waterGlasses} / ${state.waterGoal} glasses`;
+      document.getElementById('water-bar').style.width = `${Math.min(100, (state.waterGlasses / state.waterGoal) * 100)}%`;
+
+      const glassesGrid = document.getElementById('water-glasses-grid');
+      glassesGrid.innerHTML = '';
+      for (let i = 1; i <= state.waterGoal; i++) {
+        const filled = i <= state.waterGlasses;
+        const btn = document.createElement('button');
+        btn.onclick = () => { state.waterGlasses = i === state.waterGlasses ? i - 1 : i; saveState(); renderDashboard(calculateMetrics()); };
+        btn.className = `h-9 rounded-lg border flex items-center justify-center transition ${filled ? 'bg-sky-500 border-sky-500 text-white' : 'bg-slate-50 border-slate-200 text-slate-300 hover:border-sky-300'}`;
+        btn.innerHTML = `<i data-lucide="cup-soda" class="w-4 h-4"></i>`;
+        glassesGrid.appendChild(btn);
+      }
+
+      // Quick Stats
+      const currW = state.weightHistory.length ? state.weightHistory[state.weightHistory.length - 1].weight : state.profile.weight;
+      document.getElementById('dash-curr-weight').textContent = Number(currW).toFixed(1);
+      document.getElementById('dash-goal-weight').textContent = Number(state.profile.goalWeight).toFixed(1);
+      document.getElementById('dash-weight-diff').textContent = Math.max(0, currW - state.profile.goalWeight).toFixed(1);
+      document.getElementById('dash-bmr').textContent = metrics.bmr.toLocaleString();
+
+      // Meals Preview
+      const preview = document.getElementById('dash-meals-preview');
+      const categories = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
+      preview.innerHTML = categories.map(cat => {
+        const items = state.foods.filter(f => f.category === cat);
+        const cals = items.reduce((s, f) => s + Number(f.calories), 0);
+        return `
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="flex justify-between items-center mb-1">
+              <span class="text-xs font-bold text-slate-800">${cat}</span>
+              <span class="text-xs font-semibold text-brand-600">${Math.round(cals)} kcal</span>
+            </div>
+            <p class="text-[11px] text-slate-500">${items.length ? `${items.length} item(s) logged` : 'Nothing logged yet'}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderFoodLog() {
+      const container = document.getElementById('food-log-categories');
+      const categories = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
+
+      const totals = state.foods.reduce((acc, f) => {
+        acc.calories += Number(f.calories);
+        acc.protein += Number(f.protein);
+        acc.carbs += Number(f.carbs);
+        acc.fat += Number(f.fat);
+        return acc;
+      }, { calories: 0, protein: 0, carbs: 0, fat: 0 });
+
+      document.getElementById('log-total-cal').textContent = `${Math.round(totals.calories)} kcal`;
+      document.getElementById('log-total-p').textContent = Math.round(totals.protein);
+      document.getElementById('log-total-c').textContent = Math.round(totals.carbs);
+      document.getElementById('log-total-f').textContent = Math.round(totals.fat);
+
+      container.innerHTML = categories.map(cat => {
+        const items = state.foods.filter(f => f.category === cat);
+        const catCals = items.reduce((s, f) => s + Number(f.calories), 0);
+        return `
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+              <h3 class="text-sm font-bold text-slate-900">${cat}</h3>
+              <span class="text-xs font-semibold text-brand-600 bg-brand-50 px-2.5 py-1 rounded-full">${Math.round(catCals)} kcal</span>
+            </div>
+            ${items.length === 0 ? `<p class="text-xs text-slate-400 italic py-2">No items logged for ${cat.toLowerCase()} yet.</p>` : `
+              <ul class="divide-y divide-slate-100">
+                ${items.map(item => `
+                  <li class="py-2.5 flex items-center justify-between gap-4">
+                    <div>
+                      <p class="text-sm font-semibold text-slate-800">${item.name}</p>
+                      <p class="text-[11px] text-slate-500">
+                        <span class="text-emerald-600 font-medium">${item.protein}g P</span> ·
+                        <span class="text-sky-600 font-medium">${item.carbs}g C</span> ·
+                        <span class="text-amber-600 font-medium">${item.fat}g F</span>
+                      </p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                      <span class="text-sm font-bold text-slate-900">${item.calories} kcal</span>
+                      <button onclick="deleteFood('${item.id}')" class="text-slate-400 hover:text-rose-600 p-1 rounded-lg transition" title="Delete">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                  </li>
+                `).join('')}
+              </ul>
+            `}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderWeightProgress() {
+      const goal = state.profile.goalWeight;
+      document.getElementById('chart-goal-label').textContent = `${Number(goal).toFixed(1)} kg`;
+
+      // Sort chronologically
+      state.weightHistory.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+      const tbody = document.getElementById('weight-history-body');
+      if (state.weightHistory.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">No weigh-ins logged yet. Add your first entry or click "Load Demo Data".</td></tr>`;
+      } else {
+        tbody.innerHTML = [...state.weightHistory].reverse().map((entry, idx, arr) => {
+          const prev = arr[idx + 1];
+          let changeHtml = `<span class="text-slate-400 text-xs">—</span>`;
+          if (prev) {
+            const diff = entry.weight - prev.weight;
+            const cls = diff <= 0 ? 'text-emerald-600 bg-emerald-50' : 'text-rose-600 bg-rose-50';
+            changeHtml = `<span class="text-xs font-semibold px-2 py-0.5 rounded-full ${cls}">${diff > 0 ? '+' : ''}${diff.toFixed(1)} kg</span>`;
+          }
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="py-3 px-2 font-medium text-slate-700">${entry.date}</td>
+              <td class="py-3 px-2 font-bold text-slate-900">${Number(entry.weight).toFixed(1)} kg</td>
+              <td class="py-3 px-2">${changeHtml}</td>
+              <td class="py-3 px-2 text-right">
+                <button onclick="deleteWeight('${entry.id}')" class="text-slate-400 hover:text-rose-600 p-1 rounded-lg transition">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // Render Chart.js
+      const ctx = document.getElementById('weightChart').getContext('2d');
+      if (weightChart) weightChart.destroy();
+
+      const labels = state.weightHistory.map(e => e.date);
+      const data = state.weightHistory.map(e => e.weight);
+      const goalLine = state.weightHistory.map(() => goal);
+
+      weightChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels.length ? labels : ['No Data'],
+          datasets: [
+            {
+              label: 'Weight (kg)',
+              data: data.length ? data : [state.profile.weight],
+              borderColor: '#0d9488',
+              backgroundColor: 'rgba(13, 148, 136, 0.1)',
+              fill: true,
+              tension: 0.35,
+              borderWidth: 3,
+              pointRadius: 4,
+              pointBackgroundColor: '#0d9488'
+            },
+            {
+              label: 'Goal Weight (kg)',
+              data: goalLine.length ? goalLine : [goal],
+              borderColor: '#94a3b8',
+              borderDash: [6, 6],
+              borderWidth: 2,
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } },
+          scales: {
+            y: { beginAtZero: false, grid: { color: '#f1f5f9' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    function renderMealIdeas() {
+      const grid = document.getElementById('meal-ideas-grid');
+      const filtered = currentMealFilter === 'All'
+        ? MEAL_IDEAS
+        : MEAL_IDEAS.filter(m => m.category === currentMealFilter);
+
+      grid.innerHTML = filtered.map((m, idx) => `
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex flex-col justify-between hover:shadow-md transition">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-[11px] font-semibold text-brand-700 bg-brand-50 px-2.5 py-0.5 rounded-full">${m.category}</span>
+              <span class="text-[11px] font-medium text-slate-400">${m.mealType}</span>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-1">${m.title}</h3>
+            <p class="text-xs text-slate-500 mb-4">${m.desc}</p>
+          </div>
+          <div>
+            <div class="flex items-center justify-between text-xs bg-slate-50 p-2.5 rounded-xl mb-3">
+              <span class="font-bold text-slate-900">${m.calories} kcal</span>
+              <span class="text-slate-500">
+                <b class="text-emerald-600">${m.protein}g P</b> ·
+                <b class="text-sky-600">${m.carbs}g C</b> ·
+                <b class="text-amber-600">${m.fat}g F</b>
+              </span>
+            </div>
+            <button onclick="logMealIdea(${MEAL_IDEAS.indexOf(m)})" class="w-full py-2 bg-brand-50 hover:bg-brand-600 text-brand-700 hover:text-white font-semibold text-xs rounded-xl transition flex items-center justify-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Log this meal
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderProfileForm(metrics) {
+      document.getElementById('prof-gender').value = state.profile.gender;
+      document.getElementById('prof-age').value = state.profile.age;
+      document.getElementById('prof-height').value = state.profile.height;
+      document.getElementById('prof-weight').value = state.profile.weight;
+      document.getElementById('prof-goal-weight').value = state.profile.goalWeight;
+      document.getElementById('prof-activity').value = state.profile.activity;
+
+      document.getElementById('calc-bmr').textContent = `${metrics.bmr.toLocaleString()} kcal`;
+      document.getElementById('calc-tdee').textContent = `${metrics.tdee.toLocaleString()} kcal`;
+      document.getElementById('calc-target').textContent = `${metrics.targetCalories.toLocaleString()} kcal`;
+      document.getElementById('calc-protein').textContent = `${metrics.proteinGoal}g`;
+      document.getElementById('calc-carbs').textContent = `${metrics.carbsGoal}g`;
+      document.getElementById('calc-fat').textContent = `${metrics.fatGoal}g`;
+    }
+
+    // ==================== EVENT HANDLERS ====================
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabId);
+      });
+
+      if (tabId === 'progress') renderWeightProgress();
+      lucide.createIcons();
+    }
+
+    function populateQuickAdd() {
+      const sel = document.getElementById('quick-add-select');
+      QUICK_ADD_FOODS.forEach((f, idx) => {
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = `${f.name} (${f.calories} kcal)`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function applyQuickAdd() {
+      const idx = document.getElementById('quick-add-select').value;
+      if (idx === '') return;
+      const f = QUICK_ADD_FOODS[idx];
+      document.getElementById('food-name').value = f.name;
+      document.getElementById('food-calories').value = f.calories;
+      document.getElementById('food-protein').value = f.protein;
+      document.getElementById('food-carbs').value = f.carbs;
+      document.getElementById('food-fat').value = f.fat;
+    }
+
+    function handleAddFood(e) {
+      e.preventDefault();
+      const food = {
+        id: Date.now().toString(),
+        category: document.getElementById('food-category').value,
+        name: document.getElementById('food-name').value.trim(),
+        calories: Number(document.getElementById('food-calories').value),
+        protein: Number(document.getElementById('food-protein').value) || 0,
+        carbs: Number(document.getElementById('food-carbs').value) || 0,
+        fat: Number(document.getElementById('food-fat').value) || 0
+      };
+      state.foods.push(food);
+      saveState();
+      e.target.reset();
+      document.getElementById('quick-add-select').value = '';
+      renderAll();
+      showToast(`Added "${food.name}" to ${food.category}`);
+    }
+
+    function deleteFood(id) {
+      state.foods = state.foods.filter(f => f.id !== id);
+      saveState();
+      renderAll();
+      showToast('Food item removed');
+    }
+
+    function updateWater(delta) {
+      state.waterGlasses = Math.max(0, Math.min(20, state.waterGlasses + delta));
+      saveState();
+      renderDashboard(calculateMetrics());
+      lucide.createIcons();
+    }
+
+    function handleAddWeight(e) {
+      e.preventDefault();
+      const date = document.getElementById('weight-date').value;
+      const weight = Number(document.getElementById('weight-value').value);
+      state.weightHistory.push({ id: Date.now().toString(), date, weight });
+      state.profile.weight = weight;
+      saveState();
+      e.target.reset();
+      document.getElementById('weight-date').value = new Date().toISOString().split('T')[0];
+      renderAll();
+      showToast(`Logged weigh-in: ${weight.toFixed(1)} kg`);
+    }
+
+    function deleteWeight(id) {
+      state.weightHistory = state.weightHistory.filter(w => w.id !== id);
+      saveState();
+      renderAll();
+      showToast('Weigh-in deleted');
+    }
+
+    function filterMeals(category) {
+      currentMealFilter = category;
+      document.querySelectorAll('.meal-filter-btn').forEach(btn => {
+        const active = btn.textContent.trim().startsWith(category) || (category === 'All' && btn.textContent.includes('All'));
+        btn.className = active
+          ? 'meal-filter-btn bg-brand-600 text-white px-4 py-1.5 rounded-full text-xs font-semibold transition'
+          : 'meal-filter-btn bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 px-4 py-1.5 rounded-full text-xs font-semibold transition';
+      });
+      renderMealIdeas();
+      lucide.createIcons();
+    }
+
+    function logMealIdea(idx) {
+      const m = MEAL_IDEAS[idx];
+      state.foods.push({
+        id: Date.now().toString(),
+        category: m.mealType,
+        name: m.title,
+        calories: m.calories,
+        protein: m.protein,
+        carbs: m.carbs,
+        fat: m.fat
+      });
+      saveState();
+      renderAll();
+      showToast(`Logged "${m.title}" to ${m.mealType}!`);
+    }
+
+    function handleSaveProfile(e) {
+      e.preventDefault();
+      state.profile = {
+        gender: document.getElementById('prof-gender').value,
+        age: Number(document.getElementById('prof-age').value),
+        height: Number(document.getElementById('prof-height').value),
+        weight: Number(document.getElementById('prof-weight').value),
+        goalWeight: Number(document.getElementById('prof-goal-weight').value),
+        activity: Number(document.getElementById('prof-activity').value)
+      };
+      saveState();
+      renderAll();
+      showToast('Profile & calorie targets updated!');
+    }
+
+    function loadDemoData() {
+      const today = new Date();
+      const fmt = daysAgo => {
+        const d = new Date(today);
+        d.setDate(d.getDate() - daysAgo);
+        return d.toISOString().split('T')[0];
+      };
+
+      state = {
+        profile: { gender: 'male', age: 29, height: 175, weight: 75.4, goalWeight: 70.0, activity: 1.375 },
+        waterGlasses: 6,
+        waterGoal: 10,
+        foods: [
+          { id: 'd1', category: 'Breakfast', name: 'Greek Yogurt Berry Bowl', calories: 310, protein: 24, carbs: 34, fat: 8 },
+          { id: 'd2', category: 'Lunch', name: 'Grilled Chicken Breast & Rice', calories: 463, protein: 51, carbs: 45, fat: 7.2 },
+          { id: 'd3', category: 'Snacks', name: 'Banana (medium)', calories: 105, protein: 1.3, carbs: 27, fat: 0.4 }
+        ],
+        weightHistory: [
+          { id: 'w1', date: fmt(28), weight: 78.5 },
+          { id: 'w2', date: fmt(21), weight: 77.9 },
+          { id: 'w3', date: fmt(14), weight: 77.0 },
+          { id: 'w4', date: fmt(7), weight: 76.2 },
+          { id: 'w5', date: fmt(0), weight: 75.4 }
+        ]
+      };
+      saveState();
+      renderAll();
+      showToast('Demo data loaded!');
+    }
+
+    function resetAllData() {
+      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      saveState();
+      renderAll();
+      showToast('All data cleared', 'error');
+    }
+  </script>
+</body>
+</html>
